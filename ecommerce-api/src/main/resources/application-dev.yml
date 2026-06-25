@@ -1,0 +1,24 @@
+# ═══════════════════════════════════════════════════════════════════
+# DEV PROFILE — Overrides for local development
+# ═══════════════════════════════════════════════════════════════════
+# Active when: SPRING_PROFILES_ACTIVE=dev  (set as default in application.yml)
+# MERN equivalent: .env.development
+#
+# These values OVERRIDE matching keys in application.yml
+# Non-matching keys from application.yml remain unchanged
+# ═══════════════════════════════════════════════════════════════════
+
+spring:
+  jpa:
+    show-sql: true                # See every SQL query in console (dev only!)
+    properties:
+      hibernate:
+        format_sql: true          # Pretty-print SQL (indented, readable)
+
+logging:
+  level:
+    com.company.ecommerce: DEBUG  # Maximum detail for your own code
+    org.hibernate.SQL: DEBUG      # See all SQL queries
+    org.hibernate.type.descriptor.sql: TRACE  # See query parameter values too
+    # ⚠️ WARNING: TRACE level shows actual DB values — NEVER in production (leaks data)
+    org.springframework.security: DEBUG  # See security decisions

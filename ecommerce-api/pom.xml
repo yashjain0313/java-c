@@ -1,0 +1,368 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+         https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!--
+    ╔═══════════════════════════════════════════════════════════════════╗
+    ║  pom.xml  ←→  package.json (Maven = npm)                          ║
+    ║                                                                   ║
+    ║  Maven manages:                                                   ║
+    ║  - Dependencies (like npm install)                                ║
+    ║  - Building (like npm run build)                                  ║
+    ║  - Testing (like npm test)                                        ║
+    ║  - Packaging (outputs a .jar file = self-contained runnable app)  ║
+    ╚═══════════════════════════════════════════════════════════════════╝
+    -->
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.2.0</version>
+        <!--
+            spring-boot-starter-parent = like extending a base config
+            It provides opinionated defaults:
+              - Managed dependency versions (no version conflicts — ever)
+              - Default Maven plugin config
+              - Java encoding settings
+
+            Node.js analogy: like having a shared package.json that
+            all your company's projects extend from
+        -->
+    </parent>
+
+    <groupId>com.company</groupId>          <!-- npm scope: @company       -->
+    <artifactId>ecommerce-api</artifactId>  <!-- package name              -->
+    <version>1.0.0</version>
+    <packaging>jar</packaging>              <!-- output: runnable JAR file -->
+    <name>ecommerce-api</name>
+    <description>Production-grade E-Commerce API — Spring Boot 3.x / Java 21</description>
+
+    <properties>
+        <java.version>21</java.version>
+        <!--
+            Always use LTS (Long-Term Support) versions in production:
+            Java 8  → EOL
+            Java 11 → LTS (still supported)
+            Java 17 → LTS (very widely used)
+            Java 21 → LTS (current — use this for new projects)
+            Java 25 → next LTS (2025)
+
+            Node.js equivalent: use Node 18 LTS or Node 20 LTS
+        -->
+    </properties>
+
+    <dependencies>
+
+        <!-- ═══════════════════════════════════════════════════════════ -->
+        <!-- CORE WEB — Express equivalent                              -->
+        <!-- ═══════════════════════════════════════════════════════════ -->
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+            <!--
+                Bundles:
+                  → Tomcat (embedded HTTP server — like Node's http module)
+                  → Spring MVC (routing + controllers — like Express Router)
+                  → Jackson (JSON serialize/deserialize — like JSON.parse/stringify)
+                  → HikariCP (not DB but ships with it)
+
+                Node.js: npm install express
+                You don't need express.json() middleware separately — it's included.
+            -->
+        </dependency>
+
+        <!-- ═══════════════════════════════════════════════════════════ -->
+        <!-- DATABASE — Mongoose/Sequelize equivalent                   -->
+        <!-- ═══════════════════════════════════════════════════════════ -->
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
+            <!--
+                Bundles:
+                  → Hibernate (ORM — like Mongoose for SQL)
+                  → Spring Data JPA (repository pattern — auto-generates queries)
+                  → HikariCP (connection pool — handles DB connection reuse)
+
+                Node.js: npm install sequelize pg (closest equivalent)
+                         npm install mongoose        (if you were doing MongoDB)
+            -->
+        </dependency>
+
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
+            <!--
+                PostgreSQL JDBC driver
+                scope=runtime: only needed at runtime, not compilation
+                Node.js: npm install pg
+            -->
+        </dependency>
+
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-core</artifactId>
+            <!--
+                Database migration tool — versioned SQL scripts
+                V1__init.sql → V2__add_column.sql → V3__add_index.sql ...
+                Runs each script ONCE, tracks in flyway_schema_history table
+                NEVER auto-drop/create tables in production — always migrate.
+
+                Node.js: npm install db-migrate OR use knex migrations
+            -->
+        </dependency>
+
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+        </dependency>
+
+        <!-- ═══════════════════════════════════════════════════════════ -->
+        <!-- SECURITY — Passport.js equivalent                         -->
+        <!-- ═══════════════════════════════════════════════════════════ -->
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+            <!--
+                Full security framework:
+                  → Authentication (who are you?)
+                  → Authorization (what can you do?)
+                  → Filter chain (like Express middleware chain)
+                  → CSRF protection
+                  → Secure headers
+
+                Node.js: npm install passport passport-jwt express-jwt
+                Spring Security does all of this plus much more.
+            -->
+        </dependency>
+
+        <!-- JWT Library — jsonwebtoken equivalent -->
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-api</artifactId>
+            <version>0.12.3</version>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-impl</artifactId>
+            <version>0.12.3</version>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-jackson</artifactId>
+            <version>0.12.3</version>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- ═══════════════════════════════════════════════════════════ -->
+        <!-- VALIDATION — Joi / express-validator equivalent            -->
+        <!-- ═══════════════════════════════════════════════════════════ -->
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+            <!--
+                Bean Validation (JSR-380) via Hibernate Validator
+                Annotations: @NotNull, @Email, @Size, @Pattern, @Min, @Max ...
+                Spring runs validation automatically when you use @Valid
+
+                Node.js: npm install joi
+                         npm install class-validator (NestJS style — VERY similar)
+            -->
+        </dependency>
+
+        <!-- ═══════════════════════════════════════════════════════════ -->
+        <!-- CACHING — Redis equivalent                                 -->
+        <!-- ═══════════════════════════════════════════════════════════ -->
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-cache</artifactId>
+            <!-- Cache abstraction layer — works with Redis, EhCache, Caffeine -->
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+            <!--
+                Redis integration with Lettuce client (default)
+                Node.js: npm install ioredis
+            -->
+        </dependency>
+
+        <!-- ═══════════════════════════════════════════════════════════ -->
+        <!-- LOMBOK — The Java boilerplate killer                       -->
+        <!-- ═══════════════════════════════════════════════════════════ -->
+
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
+            <!--
+                THE most important productivity library in Java.
+                Generates boilerplate at compile time via annotations:
+
+                WITHOUT Lombok — a 5-field class needs 80+ lines:
+                  private String username;
+                  public String getUsername() { return username; }
+                  public void setUsername(String username) { this.username = username; }
+                  ... same for every field ...
+                  public User() {}
+                  public User(String username, ...) { ... }
+                  @Override public String toString() { ... }
+                  @Override public boolean equals(Object o) { ... }
+                  @Override public int hashCode() { ... }
+
+                WITH Lombok — 5 annotations:
+                  @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
+
+                Node.js doesn't need this because JS objects are dynamic.
+                Java classes are static — this is the tradeoff.
+            -->
+        </dependency>
+
+        <!-- ═══════════════════════════════════════════════════════════ -->
+        <!-- DEVELOPER TOOLS — nodemon equivalent                      -->
+        <!-- ═══════════════════════════════════════════════════════════ -->
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-devtools</artifactId>
+            <scope>runtime</scope>
+            <optional>true</optional>
+            <!-- Hot reload on file changes. Node.js: nodemon -->
+        </dependency>
+
+        <!-- ═══════════════════════════════════════════════════════════ -->
+        <!-- API DOCUMENTATION — Swagger UI auto-generation             -->
+        <!-- ═══════════════════════════════════════════════════════════ -->
+
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <version>2.3.0</version>
+            <!--
+                Auto-generates Swagger UI from code annotations.
+                Access: http://localhost:8080/swagger-ui.html
+                Node.js: npm install swagger-ui-express swagger-jsdoc
+            -->
+        </dependency>
+
+        <!-- ═══════════════════════════════════════════════════════════ -->
+        <!-- MONITORING — Production health/metrics endpoints           -->
+        <!-- ═══════════════════════════════════════════════════════════ -->
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+            <!--
+                Production monitoring endpoints:
+                  /actuator/health   → health check (for load balancer, k8s)
+                  /actuator/metrics  → performance metrics (Prometheus, Grafana)
+                  /actuator/info     → app version info
+                  /actuator/loggers  → change log levels at runtime (no restart!)
+
+                Node.js: npm install express-status-monitor OR custom /health endpoint
+            -->
+        </dependency>
+
+        <!-- ═══════════════════════════════════════════════════════════ -->
+        <!-- TESTING — Jest + Supertest equivalent                      -->
+        <!-- ═══════════════════════════════════════════════════════════ -->
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+            <!--
+                Bundles:
+                  → JUnit 5    (test framework — like Jest)
+                  → Mockito    (mocking — like jest.mock() and jest.fn())
+                  → AssertJ    (fluent assertions — like expect().toBe())
+                  → MockMvc    (HTTP testing — like supertest)
+                  → Hamcrest   (extra matchers)
+
+                scope=test: only compiled into test classpath, not shipped in JAR
+                Node.js: npm install --save-dev jest supertest
+            -->
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-test</artifactId>
+            <scope>test</scope>
+            <!-- @WithMockUser and SecurityMockMvcRequestPostProcessors -->
+        </dependency>
+
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>1.19.3</version>
+            <scope>test</scope>
+            <!--
+                Spin up real Docker containers for integration tests.
+                Start a real PostgreSQL container for your test suite.
+                Tests run against real DB — not H2 in-memory fake.
+                This is the industry standard for integration testing.
+            -->
+        </dependency>
+
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>postgresql</artifactId>
+            <version>1.19.3</version>
+            <scope>test</scope>
+        </dependency>
+
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <!--
+                    MOST IMPORTANT build plugin.
+                    mvn package → creates: target/ecommerce-api-1.0.0.jar
+
+                    This is a FAT JAR (uber-jar):
+                      - Your compiled .class files
+                      - ALL dependency JARs (spring, jackson, postgres driver...)
+                      - Embedded Tomcat server
+                      - Total size: ~50-80MB
+
+                    Run it anywhere Java is installed:
+                      java -jar ecommerce-api-1.0.0.jar
+
+                    Node.js analogy: like webpack bundling your entire
+                    app + node_modules into one executable file.
+
+                    Key Maven commands (equivalent to npm scripts):
+                      mvn clean             → delete target/ folder (like rm -rf dist/)
+                      mvn compile           → compile .java → .class
+                      mvn test              → run all tests (like npm test)
+                      mvn package           → build JAR (like npm run build)
+                      mvn clean package     → clean then build (most common)
+                      mvn spring-boot:run   → run app in dev (like node server.js)
+                -->
+                <configuration>
+                    <excludes>
+                        <exclude>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                        </exclude>
+                        <!-- Exclude Lombok from JAR — it's compile-time only -->
+                    </excludes>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

@@ -1,0 +1,170 @@
+# ═══════════════════════════════════════════════════════════════════
+# application.yml — Master Configuration File
+# ═══════════════════════════════════════════════════════════════════
+#
+# MERN EQUIVALENT: .env file + your express config combined
+# BUT structured YAML with hierarchy — much more readable than flat .env
+#
+# How property injection works in Java:
+#   @Value("${app.security.jwt.secret}") String jwtSecret;
+#   → reads: app: security: jwt: secret: <value>
+#
+# Environment variable override pattern:
+#   ${ENV_VAR_NAME:default_value}
+#   If ENV_VAR_NAME is set → use it
+#   If not → use default_value
+#   Like: process.env.JWT_SECRET || 'default'
+# ═══════════════════════════════════════════════════════════════════
+
+spring:
+  application:
+    name: ecommerce-api
+
+  # ─── PROFILES ────────────────────────────────────────────────────
+  # MERN: NODE_ENV=development | production | test
+  # Spring: SPRING_PROFILES_ACTIVE=dev | prod | test
+  # Active profile loads application-{profile}.yml additionally
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+
+  # ─── DATABASE ────────────────────────────────────────────────────
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/ecommerce}
+    username: ${DATABASE_USERNAME:postgres}
+    password: ${DATABASE_PASSWORD:password}
+    driver-class-name: org.postgresql.Driver
+
+    # HikariCP — fastest Java connection pool (included with Spring Boot)
+    # Like: mongoose connection pooling, but more configurable
+    hikari:
+      pool-name: EcommercePool
+      maximum-pool-size: 10         # Max concurrent DB connections
+      minimum-idle: 5               # Min idle connections maintained
+      connection-timeout: 30000     # Fail if can't acquire connection in 30s
+      idle-timeout: 600000          # Remove idle connection after 10 min
+      max-lifetime: 1800000         # Recycle connection after 30 min (before DB kills it)
+      # Node.js pg: const pool = new Pool({ max: 10, idleTimeoutMillis: 600000 })
+
+  # ─── JPA / HIBERNATE ─────────────────────────────────────────────
+  jpa:
+    hibernate:
+      ddl-auto: validate
+      # ⚠️ CRITICAL — production rules:
+      # create-drop: Creates tables on start, drops on stop (TESTS ONLY!)
+      # update:      Auto-alters tables (NEVER IN PRODUCTION — data loss risk!)
+      # validate:    Checks schema matches entities — fails if mismatch (PRODUCTION)
+      # none:        Does nothing — rely entirely on Flyway
+      # ALWAYS use 'validate' or 'none' in production. Flyway manages schema.
+    show-sql: false                 # true in dev profile to see SQL
+    open-in-view: false
+    # open-in-view: false — IMPORTANT performance setting!
+    # Default true: keeps DB connection open until view renders (bad for APIs)
+    # false: connection released after @Transactional method exits (correct)
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+        default_schema: public
+        # Batch inserts/updates — big performance gain for bulk operations
+        jdbc:
+          batch_size: 20
+        order_inserts: true
+        order_updates: true
+        # Like: insertMany() in Mongoose instead of multiple save() calls
+
+  # ─── FLYWAY (MIGRATIONS) ─────────────────────────────────────────
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    # Scans: src/main/resources/db/migration/
+    # Naming: V{version}__{description}.sql  (two underscores!)
+    # V1__init_schema.sql → V2__add_indexes.sql → V3__add_audit_table.sql
+    baseline-on-migrate: true
+    # baseline: if DB already has tables (existing project), don't fail on first run
+
+  # ─── REDIS ───────────────────────────────────────────────────────
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 2000ms
+      lettuce:                      # Lettuce = default Redis client (async, thread-safe)
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+          max-wait: -1ms            # wait indefinitely for connection from pool
+
+  # ─── JACKSON (JSON) ──────────────────────────────────────────────
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false  # Use "2024-01-01T12:00:00Z" not 1704067200000
+      fail-on-empty-beans: false
+    deserialization:
+      fail-on-unknown-properties: false # Ignore extra JSON fields (forward compatibility)
+    default-property-inclusion: non_null  # Skip null fields in ALL responses
+
+# ─── SERVER ────────────────────────────────────────────────────────
+server:
+  port: ${PORT:8080}
+  shutdown: graceful               # Finish in-flight requests before stopping
+  compression:
+    enabled: true
+    mime-types: application/json,text/plain
+    min-response-size: 1024        # Compress responses > 1KB
+  error:
+    include-message: never         # SECURITY: never expose exception messages
+    include-stacktrace: never      # SECURITY: never expose stack traces
+    include-binding-errors: never
+
+# ─── CUSTOM APP CONFIG ─────────────────────────────────────────────
+app:
+  security:
+    jwt:
+      secret: ${JWT_SECRET:ZGV2LW9ubHktc2VjcmV0LWtleS1kb-not-for-production-change-this-now}
+      expiration-ms: ${JWT_EXPIRY_MS:900000}           # 15 minutes
+      refresh-expiration-ms: ${JWT_REFRESH_EXPIRY_MS:604800000}  # 7 days
+  cors:
+    allowed-origins: ${CORS_ORIGINS:http://localhost:3000,http://localhost:5173}
+
+# ─── ACTUATOR ──────────────────────────────────────────────────────
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+        # ⚠️ SECURITY: Never expose all actuator endpoints publicly!
+        # In production: expose only 'health' to external, rest behind internal network
+  endpoint:
+    health:
+      show-details: when-authorized
+      # 'when-authorized' = full details for ADMIN users, simple UP/DOWN for anonymous
+  info:
+    env:
+      enabled: true
+
+# ─── LOGGING ───────────────────────────────────────────────────────
+logging:
+  level:
+    root: INFO
+    com.company.ecommerce: DEBUG   # Your code: verbose during development
+    org.springframework.security: WARN
+    org.hibernate.SQL: WARN        # SQL: DEBUG in dev profile, WARN here
+    org.hibernate.type: WARN
+  pattern:
+    console: "%clr(%d{HH:mm:ss.SSS}){faint} %clr(%-5level){highlight} %clr(%logger{36}){cyan} - %msg%n"
+    # Colored console output for readability during development
+
+# ─── SPRINGDOC / SWAGGER ───────────────────────────────────────────
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method      # Sort endpoints by HTTP method
+    tags-sorter: alpha             # Sort tag groups alphabetically
+    display-request-duration: true # Show how long each test call takes
+  info:
+    title: Ecommerce API
+    version: 1.0.0

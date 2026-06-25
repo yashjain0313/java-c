@@ -1,0 +1,130 @@
+# ═══════════════════════════════════════════════════════════════════
+# DOCKER COMPOSE — Full Local Development Stack
+# ═══════════════════════════════════════════════════════════════════
+#
+# Starts everything you need locally:
+#   - Spring Boot app (port 8080)
+#   - PostgreSQL      (port 5432)
+#   - Redis           (port 6379)
+#   - pgAdmin         (port 5050) — DB GUI
+#
+# MERN equivalent: your docker-compose for Node + MongoDB + Redis
+#
+# Commands:
+#   docker-compose up -d              → start all in background
+#   docker-compose up -d app          → start only app
+#   docker-compose logs -f app        → tail app logs
+#   docker-compose down               → stop all
+#   docker-compose down -v            → stop + delete volumes (fresh DB)
+#   docker-compose exec postgres psql -U postgres -d ecommerce  → psql CLI
+# ═══════════════════════════════════════════════════════════════════
+
+version: '3.8'
+
+networks:
+  ecommerce-network:
+    driver: bridge
+    # All services communicate on this internal network
+    # Services talk by NAME: postgres:5432, redis:6379 (not localhost)
+    # Like: microservices in a k8s namespace
+
+volumes:
+  postgres_data:    # Survives container restarts (persistent storage)
+  redis_data:
+
+services:
+
+  # ── PostgreSQL ─────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: ecommerce-postgres
+    ports:
+      - "5432:5432"         # Expose for local GUI tools (DBeaver, DataGrip)
+    environment:
+      POSTGRES_DB:       ecommerce
+      POSTGRES_USER:     ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
+      PGDATA:            /var/lib/postgresql/data/pgdata
+    volumes:
+      - postgres_data:/var/lib/postgresql/data  # Persist DB across restarts
+    networks:
+      - ecommerce-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ecommerce"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    # healthcheck: app waits for postgres to be HEALTHY before starting
+
+  # ── Redis ──────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: ecommerce-redis
+    ports:
+      - "6379:6379"         # Expose for redis-cli locally
+    command: redis-server --save 60 1 --loglevel warning
+    # --save 60 1: persist to disk every 60s if >= 1 key changed (RDB snapshot)
+    volumes:
+      - redis_data:/data
+    networks:
+      - ecommerce-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  # ── Spring Boot App ────────────────────────────────────────────────
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ecommerce-app
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      DATABASE_URL:      jdbc:postgresql://postgres:5432/ecommerce
+      # 'postgres' = service name above (not localhost!)
+      DATABASE_USERNAME: ${POSTGRES_USER:-postgres}
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-password}
+      REDIS_HOST:        redis        # 'redis' = service name above
+      REDIS_PORT:        6379
+      JWT_SECRET:        ${JWT_SECRET:-change-this-secret-in-production-must-be-256-bits}
+      JWT_EXPIRY_MS:         900000   # 15 minutes
+      JWT_REFRESH_EXPIRY_MS: 604800000 # 7 days
+    depends_on:
+      postgres:
+        condition: service_healthy    # Wait until postgres passes health check
+      redis:
+        condition: service_healthy    # Wait until redis passes health check
+    networks:
+      - ecommerce-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 90s   # Spring Boot takes 30-90s to start — give it time!
+
+  # ── pgAdmin (PostgreSQL Web UI) ────────────────────────────────────
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: ecommerce-pgadmin
+    ports:
+      - "5050:80"           # Access at http://localhost:5050
+    environment:
+      PGADMIN_DEFAULT_EMAIL:    admin@local.dev
+      PGADMIN_DEFAULT_PASSWORD: admin
+    depends_on:
+      - postgres
+    networks:
+      - ecommerce-network
+    restart: unless-stopped
+    # Login: admin@local.dev / admin
+    # Add server: hostname=postgres, port=5432, db=ecommerce
+    # MERN equivalent: Mongo Express or MongoDB Compass

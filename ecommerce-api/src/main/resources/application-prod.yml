@@ -1,0 +1,38 @@
+# ═══════════════════════════════════════════════════════════════════
+# PRODUCTION PROFILE — Secure, minimal, optimized
+# ═══════════════════════════════════════════════════════════════════
+# Active when: SPRING_PROFILES_ACTIVE=prod
+# MERN equivalent: .env.production
+#
+# ALL sensitive values come from environment variables.
+# This file should be safe to commit to git (no secrets here).
+# ═══════════════════════════════════════════════════════════════════
+
+spring:
+  jpa:
+    show-sql: false               # Never log SQL in production (performance + security)
+    hibernate:
+      ddl-auto: validate          # Only validate schema, never modify
+
+# Only expose health endpoint externally in production
+# Route /actuator/metrics, /actuator/info to internal network only
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never         # No details to external clients
+
+logging:
+  level:
+    root: WARN                    # Only warnings and errors
+    com.company.ecommerce: INFO   # Your app: info level
+    org.springframework: ERROR
+    org.hibernate: ERROR
+
+server:
+  error:
+    include-message: never
+    include-stacktrace: never

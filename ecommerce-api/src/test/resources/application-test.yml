@@ -1,0 +1,23 @@
+# ═══════════════════════════════════════════════════════════════════
+# TEST PROFILE — application-test.yml
+# ═══════════════════════════════════════════════════════════════════
+# Active when: @ActiveProfiles("test") in integration test classes.
+# Overrides are minimal — Testcontainers provides the real DB/Redis URLs
+# via @DynamicPropertySource, so we mainly disable noisy logging.
+# ═══════════════════════════════════════════════════════════════════
+
+spring:
+  jpa:
+    show-sql: true
+    hibernate:
+      ddl-auto: validate   # Flyway manages schema; JPA only validates
+
+  # Disable caching in tests (avoid stale cached state between tests)
+  cache:
+    type: none
+
+logging:
+  level:
+    root: WARN
+    com.company.ecommerce: DEBUG
+    org.flywaydb: INFO
